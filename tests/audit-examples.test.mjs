@@ -30,23 +30,37 @@ describe('Ch20 / Ch21：保證金表與 MarginSimulator 常數一致', () => {
       assert.deepEqual([n(m[1]), n(m[2])], [c.initial, c.maint]);
     });
   }
-  test('Ch20：三契約槓桿 ≈ 22 倍（4,000,000 ÷ 184,000）', () => {
-    assert.match(ch20, /22 倍/);
-    assert.equal(Math.round(20000 * 200 / MS.CONTRACTS.TX.initial), 22);
+  test('Ch20：三契約槓桿 ≈ 11 倍（8,000,000 ÷ 701,000）', () => {
+    assert.match(ch20, /11 倍/); assert.doesNotMatch(ch20, /22 ?倍|22x/);
+    for (const c of Object.values(MS.CONTRACTS)) assert.equal(Math.round(40000 * c.perPoint / c.initial), 11);
+    assert.equal(right('opt-ch25-02'), '11 倍');
   });
-  test('Ch21：跌 215 點追繳、跌 690 點強制平倉 = (原始 − 維持 / 原始 × 25%) ÷ 200', () => {
+  test('Ch20：NT$100 萬選約的追繳距離與跌 1% 損益', () => {
+    const { TX, MTX, TMF } = MS.CONTRACTS;
+    assert.equal((1e6 - TX.maint) / 200, 2310); assert.equal((1e6 - MTX.maint) / 50, 17310);
+    assert.equal(1e6 - 2 * TMF.initial, 929900); assert.equal(3 * TMF.initial, 105150); assert.equal(1e6 - MTX.initial, 824750);
+    assert.equal(5 * TMF.initial, MTX.initial);
+    for (const t of ['2,310 點', '17,310 點', '929,900', '105,150', '824,750', '815 點', 'NT$8,000', 'NT$80,000']) assert.ok(ch20.includes(t), t);
+    assert.equal(right('opt-ch20-s3-g1'), '2 口微台');
+  });
+  test('Ch21：跌 815 點追繳、跌約 2,629 點強制平倉 = (原始 − 維持 / 原始 × 75%) ÷ 200', () => {
     const ch21 = section('ch21');
-    assert.match(ch21, /−\$43,000 → 跌 215 點/);
-    assert.match(ch21, /−\$138,000 → 跌 690 點/);
+    assert.match(ch21, /−\$163,000 → 跌 815 點/);
+    assert.match(ch21, /−\$525,750 → 跌約 2,629 點/);
     assert.doesNotMatch(ch21, /結算保證金[^。]{0,20}強制平倉/);
     const { initial, maint } = MS.CONTRACTS.TX;
-    assert.equal((initial - maint) / 200, 215);
-    assert.equal(initial * (1 - MS.LIQUIDATION_RATIO) / 200, 690);
+    assert.equal((initial - maint) / 200, 815);
+    assert.equal(Math.round(initial * (1 - MS.LIQUIDATION_RATIO) / 200), 2629);
+    assert.equal(right('opt-ch21-s2-g2'), '4–6 倍');
   });
-  test('Ch20：列出期交所 2026-08-12 的正式保證金，並說明示意表不是現值', () => {
-    assert.match(ch20, /2026-08-12/); assert.match(ch20, /NT\$701,000/); assert.match(ch20, /不是現在的保證金/);
+  test('Ch20：保證金表標明資料日期與查詢日期，三契約比例 1 : 1/4 : 1/20', () => {
+    assert.match(ch20, /2026-08-12/); assert.match(ch20, /2026-12-30/); assert.match(ch20, /NT\$701,000/);
     assert.equal(701000 / 4, 175250); assert.equal(701000 / 20, 35050);
-    assert.equal(Math.round(35000 * 200 / 701000), 10);
+  });
+  test('台股期貨章節與案例不再殘留舊的示意數字（指數 20,000、保證金 184,000）', () => {
+    for (const id of ['ch19', 'ch20', 'ch21', 'ch22', 'ch23', 'ch24', 'ch25', 'ch26'])
+      assert.doesNotMatch(section(id).replace(/= 20,000 點（50%）|NT\$20,000/g, ''), /(?<![\d,])(20,000|20,050|20,1[05]0|19,950|184,000)(?!\d)/, id);
+    assert.doesNotMatch(section('cases'), /指數 (20,000|19,800)|NT\$138k/);
   });
 });
 
@@ -75,22 +89,22 @@ describe('Ch9 Wheel 三輪年化、Ch23 年化基差、案例⑦', () => {
     assert.equal(Math.round(350 / 3800 * 365 / 105 * 100), 32);
     assert.equal(Math.round(550 / 3800 * 365 / 105 * 100), 50);
   });
-  test('Ch23：50 / 20,050 × 365/18 ≈ +5.06%', () => {
+  test('Ch23：100 / 40,050 × 365/18 ≈ +5.06%', () => {
     assert.match(section('ch23'), /\+5\.06%/);
-    assert.equal((50 / 20050 * 365 / 18 * 100).toFixed(2), '5.06');
+    assert.equal((100 / 40050 * 365 / 18 * 100).toFixed(2), '5.06');
   });
   const cases = section('cases');
-  test('案例⑦：標題與內文年化基差同為 +10.9%（125 / 19,800 × 365/21）', () => {
-    assert.equal(Math.floor(125 / 19800 * 365 / 21 * 1000) / 10, 10.9);
-    assert.match(cases, /TX 年化基差 \+10\.9% · 真實期現套利執行/);
-    assert.match(cases, /= \+10\.9% （觸發 > \+8% 門檻）/);
+  test('案例⑦：標題與內文年化基差同為 +11.0%（250 / 39,600 × 365/21）', () => {
+    assert.equal((250 / 39600 * 365 / 21 * 100).toFixed(1), '11.0');
+    assert.match(cases, /TX 年化基差 \+11\.0% · 真實期現套利執行/);
+    assert.match(cases, /= \+11\.0% （觸發 > \+8% 門檻）/);
   });
-  test('案例⑦：0050 用 200 萬 ÷ 0.95，毛利 = 基差收斂 85 點 × 100，扣成本後約打平', () => {
+  test('案例⑦：0050 用 200 萬 ÷ 0.95，毛利 = 基差收斂 170 點 × 50，扣成本後約打平', () => {
     const etf = 2.1e6; near(2e6 / 0.95, etf, 1e4);
-    const cost = etf * (0.001425 * 2 + 0.001) + 200;
-    near(cost, 8285, 1);
-    near(3500 + 0.0025 * 0.95 * etf, 8500, 15);
-    assert.match(cases, /買入 0050 約 NT\$210 萬/); assert.match(cases, /\+NT\$215/);
+    const cost = etf * (0.001425 * 2 + 0.001) + 60 + 80;
+    near(cost, 8225, 1);
+    assert.equal((39850 - 39780) * 50, 3500); near(3500 + 0.0025 * 0.95 * etf, 8500, 15);
+    assert.match(cases, /買入 0050 約 NT\$210 萬/); assert.match(cases, /\+NT\$275/);
   });
   test('案例⑧：(440 − 474)×100 + 2,400 = −1,000（$600 已含在成本 $474）', () => {
     assert.equal((440 - 474) * 100 + 2400, -1000);
@@ -136,14 +150,14 @@ describe('2026-12 後續：原本的未決項目與通讀更正', () => {
       assert.match(t, new RegExp(`\\$${k} Call[^~]*~ \\$${quoted.toFixed(2).replace('.', '\\.')}`));
     }
   });
-  test('案例① 加權 beta = 1.067 → 3.20 口；三個情境含基差收斂', () => {
+  test('案例① 加權 beta = 1.067 → 1.60 口（1 MTX + 3 TMF）；三個情境都只剩基差收斂 $8,000', () => {
     const beta = (120 * 1 + 80 * 1.05 + 60 * 1.2 + 40 * 1.1) / 300;
     near(beta, 1.067, 0.0005);
-    near(3e6 * beta / 1e6, 3.2, 0.001);
-    const fut = s => (20050 - s) * 50 * 3;
-    assert.equal(3e6 * 0.05 * 1.0666667 + fut(21000) > 17000, true);
-    assert.equal(fut(21000), -142500); assert.equal(fut(20000), 7500); assert.equal(fut(18000), 307500);
-    assert.match(cases, /加權 beta ≈ 1\.07/); assert.match(cases, /淨 \+\$17\.5k/); assert.match(cases, /淨 −\$12\.5k/);
+    near(3e6 * beta / 2e6, 1.6, 0.001);
+    const fut = s => (40100 - s) * (50 + 3 * 10);
+    for (const s of [42000, 40000, 36000]) near(3.2e6 * (s / 40000 - 1) + fut(s), 8000, 1);
+    assert.equal(fut(42000), -152000); assert.equal(fut(40000), 8000); assert.equal(fut(36000), 328000);
+    assert.match(cases, /加權 beta ≈ 1\.07/); assert.equal(cases.match(/淨 \+\$8,000/g).length, 3);
   });
   test('Ch14：theta 與權利金來自同一個 IV（55%）；IV crush 例子價格可重算', () => {
     const o = bs(145, 145, 35, 0.55);
@@ -164,11 +178,11 @@ describe('2026-12 後續：原本的未決項目與通讀更正', () => {
     near(sd, 46, 0.2); near(sd * Math.sqrt(2 / Math.PI), 37, 0.5);
     assert.match(section('ch18'), /±\$37/);
   });
-  test('Ch26：未折扣手續費下，18 天期現套利成本 NT$4,143 > 毛利，打平要約 83 點（年化 +8.4%）', () => {
-    const cost = 1.05e6 * (0.001425 * 2 + 0.001) + 100;
-    near(cost, 4143, 1); assert.ok(cost > 65 * 50);
-    near(cost / 50 / 20000 / (18 / 365) * 100, 8.4, 0.05);
-    assert.match(section('ch26'), /NT\$4,143/);
+  test('Ch26：未折扣手續費下，18 天期現套利成本 NT$8,225 > 毛利，打平要約 165 點（年化 +8.3%）', () => {
+    const cost = 2.1e6 * (0.001425 * 2 + 0.001) + 60 + 80;
+    near(cost, 8225, 1); assert.ok(cost > 130 * 50);
+    near(cost / 50 / 40000 / (18 / 365) * 100, 8.3, 0.05);
+    assert.match(section('ch26'), /NT\$8,225/);
     assert.match(quiz('opt-ch26-03').explanation, /0\.285%/);
   });
   test('Ch30：跌到 $80 兩邊都含權利金（CC −$6,050、PMCC 最多 −$5,050）', () => {
@@ -188,9 +202,14 @@ describe('2026-12 後續：原本的未決項目與通讀更正', () => {
   test('Ch10：1 DTE 對 30 DTE 的 ATM gamma 約 5.5 倍', () => {
     near(bs(145, 145, 1, 0.55).gamma / bs(145, 145, 30, 0.55).gamma, 5.5, 0.1);
   });
-  test('案例④：同樣 NT$138k 只做 1 口，跌 8% 仍高於維持保證金', () => {
-    const eq = 138000 - 1600 * 50;
-    assert.equal(eq, 58000); assert.ok(eq > MS.CONTRACTS.MTX.maint);
+  test('案例④：3 口 MTX 跌 8% 風險指標約 9%；補 15 萬後約 37%；同樣的錢只做 1 口仍高於維持保證金', () => {
+    const { initial, maint } = MS.CONTRACTS.MTX, dep = 3 * initial;
+    assert.equal(dep, 525750);
+    const eq = dep - 3 * 3200 * 50;
+    assert.equal(eq, 45750); near(eq / dep, 0.087, 0.001); near((eq + 150000) / dep, 0.372, 0.001);
+    assert.equal(3 * (40000 - 37120) * 50, 432000);
+    assert.equal(dep - 3200 * 50, 365750); assert.ok(dep - 3200 * 50 > maint);
+    assert.match(cases, /NT\$366k，高於維持保證金 NT\$134,500/);
   });
   test('台股個人期貨損益不計入基本所得額；IRA 不能裸賣 call', () => {
     assert.match(section('ch19'), /也不計入基本所得額/);
