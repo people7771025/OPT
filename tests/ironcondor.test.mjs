@@ -1,5 +1,5 @@
 // 保護：IronCondorBuilder（Ch16）的最大獲利／最大虧損／損益兩平／勝率。
-// WIP 2026-06-17：勝率改以真正 1σ（em ÷ 0.7979）計算，預設值 74%→63%，此處釘住。
+// 2026-12：EM 公式的 σ 移出根號、四腿改用 Black-Scholes 定價、輸入欄由 IV Percentile 改為 IV。
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadApp, render, badTokens } from './helpers/load-script.mjs';
@@ -27,24 +27,24 @@ const CH16 = { spot: 500, ivPct: 65, dte: 35, spreadWidth: 8,
   shortPut: 478, longPut: 470, shortCall: 522, longCall: 530,
   spPremium: 3.2, lpPremium: 1.8, scPremium: 2.9, lcPremium: 1.5 };
 
-describe('IronCondorBuilder：預設情境快照（Ch16 widget：spot 500 / IVP 65 / DTE 35 / 寬 8）', () => {
-  const { text } = render(IC, { spot: 500, ivPct: 65, dte: 35, spreadWidth: 8 });
+describe('IronCondorBuilder：預設情境快照（Ch16 widget：spot 500 / IV 16% / DTE 35 / 寬 8）', () => {
+  const { text } = render(IC, { spot: 500, ivPct: 16, dte: 35, spreadWidth: 8 });
   const r = parseIC(text);
 
-  test('四腿 382 / 390 / 610 / 618（推薦 ±1.1×EM，取 5 的倍數）', () => {
-    assert.deepEqual(r.legs, [382, 390, 610, 618]);
+  test('四腿 472 / 480 / 520 / 528（EM ±$19.77，推薦 ±1.1×EM 取 5 的倍數），接近內文的 478 / 522', () => {
+    assert.deepEqual(r.legs, [472, 480, 520, 528]);
   });
-  test('淨 credit = 最大獲利 = $138；最大損失 = 寬×100 − credit = $662', () => {
-    assert.equal(r.credit, 138);
-    assert.equal(r.maxProfit, 138);
-    assert.equal(r.maxLoss, 800 - 138);
+  test('淨 credit = 最大獲利 = $267（四腿 Black-Scholes 價差）；最大損失 = 寬×100 − credit', () => {
+    assert.equal(r.credit, 267);
+    assert.equal(r.maxProfit, 267);
+    assert.equal(r.maxLoss, 800 - 267);
   });
-  test('勝率釘住 63%（真正 1σ = em/0.7979；WIP 已由 74% 修為 63%）', () => {
-    assert.equal(r.winRate, 63);
+  test('勝率釘住 64%（真正 1σ = em/0.7979）', () => {
+    assert.equal(r.winRate, 64);
   });
-  test('損益兩平 $388.62 ~ $611.38', () => {
-    assert.equal(r.beDown, 388.62);
-    assert.equal(r.beUp, 611.38);
+  test('損益兩平 $477.33 ~ $522.67', () => {
+    assert.equal(r.beDown, 477.33);
+    assert.equal(r.beUp, 522.67);
   });
   test('渲染結果無 NaN / Infinity / undefined', () => {
     assert.deepEqual(badTokens(text), []);
@@ -78,9 +78,18 @@ describe('IronCondorBuilder：手算答案', () => {
     }
   });
 
-  test('estPremium：距離 1.1 EM → factor 0.4/2.1；距離極遠時下限 0.05×EM', () => {
-    assert.equal(IC.estPremium(500, 500 - 1.1 * 20, 20, false), Math.round(20 * (0.4 / 2.1) * 100) / 100);
-    assert.equal(IC.estPremium(500, 100, 20, false), Math.round(20 * 0.05 * 100) / 100);
+  test('estPremium = Black-Scholes（r=0）：ATM call + put ≈ EM；極遠價外趨近 0', () => {
+    const straddle = IC.estPremium(500, 500, 16, 35, true) + IC.estPremium(500, 500, 16, 35, false);
+    assert.ok(Math.abs(straddle - IC.estEM(500, 16, 35)) < 0.05, `straddle=${straddle}`);
+    assert.equal(IC.estPremium(500, 300, 16, 35, false), 0);
+    assert.ok(IC.estPremium(500, 480, 16, 35, false) > IC.estPremium(500, 472, 16, 35, false));
+  });
+
+  test('低價股、低 IV：建議的賣方腳仍在價外一檔，不會落在現價上', () => {
+    const em = IC.estEM(50, 5, 7);
+    assert.deepEqual({ ...IC.recommendStrikes(50, em, 3) }, { shortPut: 49, longPut: 46, shortCall: 51, longCall: 54 });
+    const s = IC.recommendStrikes(502, IC.estEM(502, 5, 7), 8);
+    assert.deepEqual([s.shortPut, s.shortCall], [500, 505]);
   });
 
   test('recommendStrikes：對稱、間距 = spreadWidth、皆為 5 的倍數', () => {
@@ -93,7 +102,7 @@ describe('IronCondorBuilder：性質與邊界', () => {
   test('最大損失 + 最大獲利 = 較寬翼 × 100（所有網格）', () => {
     for (const spot of [50, 200, 500, 800])
       for (const w of [3, 8, 20])
-        for (const iv of [20, 60, 100]) {
+        for (const iv of [5, 20, 60, 100]) {
           const r = parseIC(render(IC, { spot, ivPct: iv, dte: 35, spreadWidth: w }).text);
           if (r.warnNonPositive) continue;
           assert.ok(Math.abs(r.maxLoss + r.maxProfit - w * 100) <= 1, `spot=${spot} w=${w} iv=${iv}`);
@@ -121,8 +130,8 @@ describe('IronCondorBuilder：性質與邊界', () => {
     assert.deepEqual(badTokens(text), []);
   });
 
-  test('極端輸入：滑桿上下限（spot 50/800、IVP 20/100、DTE 7/90、寬 3/20）無 NaN', () => {
-    for (const spot of [50, 800]) for (const ivPct of [20, 100]) for (const dte of [7, 90]) for (const spreadWidth of [3, 20]) {
+  test('極端輸入：滑桿上下限（spot 50/800、IV 5/100、DTE 7/90、寬 3/20）無 NaN', () => {
+    for (const spot of [50, 800]) for (const ivPct of [5, 100]) for (const dte of [7, 90]) for (const spreadWidth of [3, 20]) {
       assert.deepEqual(badTokens(render(IC, { spot, ivPct, dte, spreadWidth }).text), [], JSON.stringify({ spot, ivPct, dte, spreadWidth }));
     }
   });
@@ -132,13 +141,15 @@ describe('IronCondorBuilder：性質與邊界', () => {
   });
 });
 
-describe('IronCondorBuilder：已知疑似 bug（todo，修正前不讓整體變紅）', () => {
-  test.todo('estEM 應為 S·σ·√(DTE/365)·√(2/π)；目前把 σ 放進根號（S·√(σ·T)），500/65%/35 DTE 得 99.6 而非 80.3', () => {
+describe('IronCondorBuilder：Expected Move 公式', () => {
+  test('estEM = S·σ·√(DTE/365)·√(2/π)：500 / 65% / 35 DTE → 80.3（σ 不進根號）', () => {
     const expected = 500 * 0.65 * Math.sqrt(35 / 365) * Math.sqrt(2 / Math.PI);
-    assert.ok(close(IC.estEM(500, 65, 35), expected, 0.01), `got ${IC.estEM(500, 65, 35)} expected ${expected}`);
+    assert.ok(close(IC.estEM(500, 65, 35), expected, 0.01));
+    assert.ok(Math.abs(expected - 80.3) < 0.05);
   });
-  test.todo('Ch16 widget 推薦的 short strike 應接近內文（EM≈$20 → 478/522），目前為 390/610（輸入欄是 IV Percentile 卻被當 IV 使用）', () => {
-    const r = parseIC(render(IC, { spot: 500, ivPct: 65, dte: 35, spreadWidth: 8 }).text);
-    assert.ok(Math.abs(r.legs[1] - 478) <= 10 && Math.abs(r.legs[2] - 522) <= 10, `legs=${r.legs}`);
+  test('輸入欄標示 IV，不是 IV Percentile', () => {
+    const { text } = render(IC, { spot: 500, ivPct: 16, dte: 35, spreadWidth: 8 });
+    assert.match(text, /IV \(%\)/);
+    assert.doesNotMatch(text, /IV Percentile/);
   });
 });

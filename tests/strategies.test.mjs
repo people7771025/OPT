@@ -47,11 +47,11 @@ describe('PayoffDiagram.calcExpiryPL：內文案例手算', () => {
     assert.ok(Math.abs(PD.calcExpiryPL(legs, 230) - 1490) < 1e-9);
     assert.ok(Math.abs(PD.calcExpiryPL(legs, 170) + 1010) < 1e-9);
   });
-  test('Ch15 Bull Call Spread（買 145C @7、賣 160C @4.50）：最大 +$1,250、最大 −$250、BE $147.50', () => {
-    const legs = [L.call(145, 7), L.call(160, 4.5, 'sell')];
-    assert.equal(PD.calcExpiryPL(legs, 200), 1250);
-    assert.equal(PD.calcExpiryPL(legs, 100), -250);
-    assert.ok(Math.abs(PD.calcExpiryPL(legs, 147.5)) < 1e-9);
+  test('Ch15 Bull Call Spread（買 145C @10、賣 160C @4.50）：最大 +$950、最大 −$550、BE $150.50', () => {
+    const legs = [L.call(145, 10), L.call(160, 4.5, 'sell')];
+    assert.equal(PD.calcExpiryPL(legs, 200), 950);
+    assert.equal(PD.calcExpiryPL(legs, 100), -550);
+    assert.ok(Math.abs(PD.calcExpiryPL(legs, 150.5)) < 1e-9);
   });
   test('空頭股票腿：放空 100 股 @50，股價 40 → +$1,000', () => {
     assert.equal(PD.calcExpiryPL([L.stock(50, 100, 'sell')], 40), 1000);
@@ -100,12 +100,12 @@ describe('PayoffDiagram：全站 7 個 payoff widget 渲染快照', () => {
   const expected = {
     // [spot 到期 P/L, 最大獲利, 最大虧損, BE]
     '145|call:buy:160': [-450, '+∞', '$-450', [164.5]],
-    '145|call:buy:145': [-700, '+∞', '$-700', [152]],
+    '145|call:buy:145': [-1000, '+∞', '$-1000', [155]],
     '145|stock:buy:+call:sell:160': [900, '+$3900', '$-28100', [140.5]],
     '180|put:sell:170': [320, '+$320', '$-16680', [166.8]],
     '145|stock:buy:+put:buy:135': [-560, '+∞', '$-2560', [147.8]],
     '195|stock:buy:+put:buy:185+call:sell:210': [-10, '+$1490', '$-1010', [195.1]],
-    '145|call:buy:145+call:sell:160': [-250, '+$1250', '$-250', [147.5]],
+    '145|call:buy:145+call:sell:160': [-550, '+$950', '$-550', [150.5]],
   };
   for (const w of widgets) {
     const legs = JSON.parse(decodeAttr(w.attrs['data-legs']));
@@ -164,7 +164,7 @@ describe('PMCCBuilder：預設情境（Ch30 widget）與手算', () => {
 
 describe('SyntheticBuilder（Ch32）：合成部位 = put-call parity 的兩腿', () => {
   const pl = (target, k, price) => PD.calcExpiryPL(SYN.TARGETS[target].legs(k), price);
-  test('合成 Long Stock（K=145，買 C@7 賣 P@6.20，淨 $80）：$160 +$1,420、$130 −$1,580（與 Ch32 內文一致）', () => {
+  test('合成 Long Stock（K=145，買 C@10 賣 P@9.20，淨 $80）：$160 +$1,420、$130 −$1,580（與 Ch32 內文一致）', () => {
     assert.ok(Math.abs(pl('long-stock', 145, 160) - 1420) < 1e-9);
     assert.ok(Math.abs(pl('long-stock', 145, 130) + 1580) < 1e-9);
   });
@@ -174,10 +174,10 @@ describe('SyntheticBuilder（Ch32）：合成部位 = put-call parity 的兩腿'
       assert.ok(Math.abs(pl('long-stock', 145, p) + pl('short-stock', 145, p)) < 1e-9);
     }
   });
-  test('合成 Long Call（股 + 買 put）= max(S−K,0)×100 − 620；合成 Long Put（空股 + 買 call）= max(K−S,0)×100 − 700', () => {
+  test('合成 Long Call（股 + 買 put）= max(S−K,0)×100 − 920；合成 Long Put（空股 + 買 call）= max(K−S,0)×100 − 1,000', () => {
     for (const p of [100, 145, 190]) {
-      assert.ok(Math.abs(pl('long-call', 145, p) - (Math.max(p - 145, 0) * 100 - 620)) < 1e-9);
-      assert.ok(Math.abs(pl('long-put', 145, p) - (Math.max(145 - p, 0) * 100 - 700)) < 1e-9);
+      assert.ok(Math.abs(pl('long-call', 145, p) - (Math.max(p - 145, 0) * 100 - 920)) < 1e-9);
+      assert.ok(Math.abs(pl('long-put', 145, p) - (Math.max(145 - p, 0) * 100 - 1000)) < 1e-9);
     }
   });
   test('四種目標都能渲染、無 NaN，腿描述正確', () => {
@@ -186,7 +186,7 @@ describe('SyntheticBuilder（Ch32）：合成部位 = put-call parity 的兩腿'
       assert.deepEqual(badTokens(text), [], target);
       assert.ok(text.includes(SYN.TARGETS[target].name));
     }
-    assert.ok(render(SYN, { target: 'long-stock', spot: 145, strike: 145 }).text.includes('買 1 張 Call K=$145 P=$7'));
+    assert.ok(render(SYN, { target: 'long-stock', spot: 145, strike: 145 }).text.includes('買 1 張 Call K=$145 P=$10'));
   });
 });
 
@@ -248,7 +248,7 @@ describe('WheelSimulator（Ch9）', () => {
       assert.deepEqual(badTokens(render(WS, { ...DEF, rounds, monthlyDrift, monthlyVol, ivPercentile }).text), []);
     }
   });
-  test.todo('hydrate：data-monthly-drift="0" 應為 0%，目前 `|| 0.5` 把 0 當缺值改成 0.5%', () => {
+  test('hydrate：data-monthly-drift="0" 就是 0%，不會被當成缺值換成 0.5%', () => {
     const w = fakeWidget({ 'data-start-spot': '180', 'data-monthly-drift': '0' });
     WS.hydrate(w);
     assert.ok(/data-input="monthlyDrift" value="0"/.test(w.body.innerHTML));

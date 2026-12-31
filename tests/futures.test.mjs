@@ -9,16 +9,17 @@ const { MarginSimulator: MS, StockHedgeCalc: HC } = loadApp().api;
 function parseMargin(text) {
   const n = s => Number(String(s).replace(/,/g, ''));
   const pl = text.match(/浮動損益\s*(([+-]?)NT\$(-?[\d,]+))/);
-  const mc = text.match(/距 Margin Call（補繳警告）\s*([\d.]+) 點\s*→\s*(跌到|漲到)\s*(-?\d+) 點/);
-  const lq = text.match(/距 強制平倉（斷頭）\s*([\d.]+) 點\s*→\s*(跌到|漲到)\s*(-?\d+) 點/);
+  const mc = text.match(/追繳（權益 ≤ 維持保證金）\s*(?:([\d.]+) 點|已觸發)\s*→\s*(跌到|漲到)\s*(-?\d+) 點/);
+  const lq = text.match(/強制平倉（風險指標低於 25%）\s*(?:([\d.]+) 點|已觸發)\s*→\s*(跌到|漲到)\s*(-?\d+) 點/);
   return {
     plRaw: pl ? pl[1] : '',
     pl: pl ? n(pl[3]) * (pl[2] === '-' ? -1 : 1) : NaN,
     equity: n((text.match(/帳戶權益\s*NT\$([\d,-]+)/) || [])[1]),
     initial: n((text.match(/原始保證金\s*NT\$([\d,]+)/) || [])[1]),
-    status: (text.match(/狀態\s*(✓ 正常|⚠ Margin Call|✗ 已斷頭)/) || [])[1],
-    mcPts: mc && n(mc[1]), mcDir: mc && mc[2], mcPrice: mc && n(mc[3]),
-    lqPts: lq && n(lq[1]), lqDir: lq && lq[2], lqPrice: lq && n(lq[3]),
+    status: (text.match(/狀態\s*(✓ 正常|⚠ Margin Call|✗ 強制平倉)/) || [])[1],
+    risk: n((text.match(/風險指標\s*(-?\d+)%/) || [])[1]),
+    mcPts: mc && (mc[1] === undefined ? '已觸發' : n(mc[1])), mcDir: mc && mc[2], mcPrice: mc && n(mc[3]),
+    lqPts: lq && (lq[1] === undefined ? '已觸發' : n(lq[1])), lqDir: lq && lq[2], lqPrice: lq && n(lq[3]),
   };
 }
 const ms = st => parseMargin(render(MS, st).text);
@@ -29,12 +30,13 @@ describe('MarginSimulator：契約規格常數（與 Ch20 保證金表一致）'
     assert.equal(MS.CONTRACTS.MTX.perPoint, 50);
     assert.equal(MS.CONTRACTS.TMF.perPoint, 10);
   });
-  test('原始 ≥ 維持 ≥ 結算，且三契約保證金比例相同（MTX = TX/4、TMF = TX/20）', () => {
-    for (const k of ['initial', 'maint', 'settle']) {
+  test('原始 > 維持，且三契約保證金比例相同（MTX = TX/4、TMF = TX/20）', () => {
+    for (const k of ['initial', 'maint']) {
       assert.equal(MS.CONTRACTS.MTX[k] * 4, MS.CONTRACTS.TX[k]);
       assert.equal(MS.CONTRACTS.TMF[k] * 20, MS.CONTRACTS.TX[k]);
     }
-    for (const c of Object.values(MS.CONTRACTS)) assert.ok(c.initial > c.maint && c.maint > c.settle);
+    for (const c of Object.values(MS.CONTRACTS)) assert.ok(c.initial > c.maint);
+    assert.equal(MS.LIQUIDATION_RATIO, 0.25); // 期交所：約定比率不得低於 25%
   });
 });
 
@@ -46,16 +48,16 @@ describe('MarginSimulator：預設情境快照（Ch21 widget：TX 多 1 口 @200
     assert.equal(r.initial, 184000);
     assert.equal(r.status, '✓ 正常');
   });
-  test('距 Margin Call 215 點 → 跌到 19785；距斷頭 245 點 → 跌到 19755（與 Ch21 內文一致）', () => {
+  test('距追繳 215 點 → 跌到 19785；距強制平倉 690 點 → 跌到 19310（(184,000 − 46,000) ÷ 200，與 Ch21 內文一致）', () => {
     assert.deepEqual([r.mcPts, r.mcDir, r.mcPrice], [215, '跌到', 19785]);
-    assert.deepEqual([r.lqPts, r.lqDir, r.lqPrice], [245, '跌到', 19755]);
+    assert.deepEqual([r.lqPts, r.lqDir, r.lqPrice], [690, '跌到', 19310]);
   });
 });
 
 describe('MarginSimulator：手算答案', () => {
-  test('空單方向：TX 空 1 口 @20000 → 漲到 20215 追繳、漲到 20245 斷頭（WIP 修過的方向錯誤）', () => {
+  test('空單方向：TX 空 1 口 @20000 → 漲到 20215 追繳、漲到 20690 強制平倉（WIP 修過的方向錯誤）', () => {
     const r = ms({ contract: 'TX', entry: 20000, current: 20000, qty: 1, side: 'short' });
-    assert.deepEqual([r.mcDir, r.mcPrice, r.lqDir, r.lqPrice], ['漲到', 20215, '漲到', 20245]);
+    assert.deepEqual([r.mcDir, r.mcPrice, r.lqDir, r.lqPrice], ['漲到', 20215, '漲到', 20690]);
   });
   test('MTX 多 2 口 @20000、現 19900：損益 −10,000、權益 82,000、追繳價仍為 19785', () => {
     const r = ms({ contract: 'MTX', entry: 20000, current: 19900, qty: 2, side: 'long' });
@@ -77,23 +79,24 @@ describe('MarginSimulator：手算答案', () => {
 });
 
 describe('MarginSimulator：狀態門檻與性質', () => {
-  test('TX 多單：19786 正常 → 19780 Margin Call → 19750 已斷頭', () => {
+  test('TX 多單：19786 正常 → 19780 與 19311 為 Margin Call → 19300 強制平倉', () => {
     const st = c => ms({ contract: 'TX', entry: 20000, current: c, qty: 1, side: 'long' }).status;
     assert.equal(st(19786), '✓ 正常');
     assert.equal(st(19780), '⚠ Margin Call');
-    assert.equal(st(19750), '✗ 已斷頭');
+    assert.equal(st(19311), '⚠ Margin Call');
+    assert.equal(st(19300), '✗ 強制平倉');
   });
-  test('TX 空單：20214 正常 → 20220 Margin Call → 20250 已斷頭（方向與多單相反）', () => {
+  test('TX 空單：20214 正常 → 20220 Margin Call → 20700 強制平倉（方向與多單相反）', () => {
     const st = c => ms({ contract: 'TX', entry: 20000, current: c, qty: 1, side: 'short' }).status;
     assert.equal(st(20214), '✓ 正常');
     assert.equal(st(20220), '⚠ Margin Call');
-    assert.equal(st(20250), '✗ 已斷頭');
+    assert.equal(st(20700), '✗ 強制平倉');
   });
-  test('權益仍高於維持保證金時：追繳價 = 進場價 ∓ (原始−維持)/每點價值，與口數、目前價無關', () => {
+  test('追繳價 = 進場價 ∓ (原始−維持)/每點價值，與口數、目前價無關', () => {
     for (const contract of ['TX', 'MTX', 'TMF'])
       for (const side of ['long', 'short'])
         for (const qty of [1, 3, 20])
-          for (const delta of [0, 50, 150]) {
+          for (const delta of [0, 50, 150, 300, 900]) {
             const sgn = side === 'long' ? 1 : -1;
             const spec = MS.CONTRACTS[contract];
             const r = ms({ contract, entry: 20000, current: 20000 - sgn * delta, qty, side });
@@ -101,9 +104,9 @@ describe('MarginSimulator：狀態門檻與性質', () => {
             assert.equal(r.mcPrice, expected, `${contract} ${side} q=${qty} d=${delta}`);
           }
   });
-  test('滑桿範圍上下限（15000/25000、1/20 口）三契約無 NaN', () => {
+  test('滑桿範圍上下限（10000/60000、1/20 口）三契約無 NaN', () => {
     for (const contract of ['TX', 'MTX', 'TMF']) for (const side of ['long', 'short'])
-      for (const [entry, current] of [[15000, 25000], [25000, 15000]]) for (const qty of [1, 20]) {
+      for (const [entry, current] of [[10000, 60000], [60000, 10000]]) for (const qty of [1, 20]) {
         assert.deepEqual(badTokens(render(MS, { contract, entry, current, qty, side }).text), []);
       }
   });
@@ -114,10 +117,18 @@ describe('MarginSimulator：狀態門檻與性質', () => {
   });
 });
 
-describe('MarginSimulator：已知疑似 bug（todo）', () => {
-  test.todo('已跌破維持保證金時，追繳觸發價應仍顯示 19785（已觸發），目前因 Math.abs 顯示成更低的 19615', () => {
+describe('MarginSimulator：越過門檻之後', () => {
+  test('已跌破維持保證金：追繳價仍是 19785 並標「已觸發」，不會越跌越低', () => {
     const r = ms({ contract: 'TX', entry: 20000, current: 19700, qty: 1, side: 'long' });
-    assert.equal(r.mcPrice, 19785);
+    assert.deepEqual([r.mcPts, r.mcPrice], ['已觸發', 19785]);
+    assert.deepEqual([r.lqPts, r.lqPrice], [390, 19310]);
+  });
+  test('風險指標 = 權益 ÷ 原始保證金：TX 19700 → 124,000 ÷ 184,000 = 67%', () => {
+    assert.equal(ms({ contract: 'TX', entry: 20000, current: 19700, qty: 1, side: 'long' }).risk, 67);
+  });
+  test('兩條線都越過：都標「已觸發」，價位不變', () => {
+    const r = ms({ contract: 'MTX', entry: 20000, current: 21000, qty: 2, side: 'short' });
+    assert.deepEqual([r.mcPts, r.mcPrice, r.lqPts, r.lqPrice, r.status], ['已觸發', 20215, '已觸發', 20690, '✗ 強制平倉']);
   });
 });
 

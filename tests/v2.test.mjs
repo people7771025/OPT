@@ -116,14 +116,7 @@ describe('v2.js：Leitner 紀錄（key 與格式固定）', () => {
 describe('v2.js：間隔複習插入', () => {
   const q = { a1: Q('a1', 'ch1'), a2: Q('a2', 'ch1'), b1: Q('b1', 'ch4'), c1: Q('c1', 'ch2') };
   const due = { box: 1, n: 1, c: 0, due: NOW - 1 };
-  // ⚠ 疑似 bug：v2.js 在處理每個插槽時先把「本段自己的題目」加入 used，而 dueReviews 排除 used，
-  //   且候選題必須來自更早的插槽（早已加入 used）→ 複習永遠是空的。以下三項以 todo 記錄預期行為。
-  test('現況釘住：到期題目目前不會被插入任何插槽（複習功能實際未生效）', () => {
-    const r = run({ slots: [['ch1', 'a1'], ['ch4', 'b1']], q, storage: { [KEY]: JSON.stringify({ a1: due }) } });
-    assert.equal(r.cards[1].children.length, 1);
-    assert.match(r.stats.innerHTML, /待複習 <b>1<\/b>/); // 統計列卻顯示有 1 題待複習
-  });
-  test.todo('到期題目應插入「之後」的插槽，不會插到本身或之前', () => {
+  test('到期題目應插入「之後」的插槽，不會插到本身或之前', () => {
     const r = run({ slots: [['ch1', 'a1'], ['ch4', 'b1']], q, storage: { [KEY]: JSON.stringify({ a1: due }) } });
     assert.equal(r.cards[0].children.length, 1);      // 只有自己的題
     assert.equal(r.cards[1].children.length, 2);      // b1 + 複習 a1
@@ -138,14 +131,14 @@ describe('v2.js：間隔複習插入', () => {
     const asReview = r.cards.slice(1).reduce((s, c) => s + (c ? c.children.filter(x => x.dataset.id === 'a1').length : 0), 0);
     assert.ok(asReview <= 1, `a1 被複習 ${asReview} 次`);
   });
-  test.todo('無自己題目的章末插槽只放複習（最多 3 題）並標「章末複習」', () => {
+  test('無自己題目的章末插槽只放複習（最多 3 題）並標「章末複習」', () => {
     const many = { a1: Q('a1', 'ch1'), a2: Q('a2', 'ch1'), a3: Q('a3', 'ch1'), a4: Q('a4', 'ch1') };
     const st = Object.fromEntries(Object.keys(many).map(k => [k, due]));
     const r = run({ slots: [['ch1', 'a1,a2,a3,a4'], ['ch4', '']], q: many, storage: { [KEY]: JSON.stringify(st) } });
     assert.equal(r.cards[1].children.length, 3);
     assert.match(r.cards[1].innerHTML, /章末複習/);
   });
-  test.todo('複習排序：盒子小的優先', () => {
+  test('複習排序：盒子小的優先', () => {
     const st = { a1: { ...due, box: 3 }, a2: { ...due, box: 1 } };
     const r = run({ slots: [['ch1', 'a1,a2'], ['ch4', 'b1']], q, storage: { [KEY]: JSON.stringify(st) } });
     // b1 自己 1 題 → 複習數 min(2, ceil(1/2)) = 1，應選 box 1 的 a2

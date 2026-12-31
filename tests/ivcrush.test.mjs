@@ -3,6 +3,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadApp, render, badTokens, fakeWidget } from './helpers/load-script.mjs';
+import { refNormCDF } from './helpers/ref-math.mjs';
 
 const { IVCrushAnimator: IVC } = loadApp().api;
 
@@ -12,8 +13,8 @@ function parse(text) {
   const pls = [...v[4].matchAll(/([+-]?\d+)%/g)];
   return { icon: v[1], move: Number(v[2]), em: Number(v[3]), pl: Number(pls[pls.length - 1][1]) };
 }
-// 獨立重算：外在 = 0.8·100·σ·√(DTE/365)，DTE = 7 − t；內在 = |跳幅|
-const ext = (iv, t) => 0.8 * 100 * (iv / 100) * Math.sqrt(Math.max(0, 7 - t) / 365);
+// 獨立重算：沒跳時的跨式 = √(2/π)·100·σ·√(DTE/365)，DTE = 7 − t；到期只剩 |跳幅|
+const ext = (iv, t) => Math.sqrt(2 / Math.PI) * 100 * (iv / 100) * Math.sqrt(Math.max(0, 7 - t) / 365);
 const finalPl = (entryIv, entryT, move) => (Math.abs(move) - ext(entryIv, entryT)) / ext(entryIv, entryT) * 100;
 
 describe('IVCrushAnimator：預設情境（Ch18 widget：T-7、跳幅 +7%）', () => {
@@ -34,16 +35,16 @@ describe('IVCrushAnimator：預設情境（Ch18 widget：T-7、跳幅 +7%）', (
   test('callout 為 warn 樣式（非 success）', () => {
     assert.ok(/class="callout warn"/.test(render(IVC, { entryDay: -7, actualMovePct: 7 }).html));
   });
-  test('時間軸 P/L：進場點 +0%，財報前因 IV 上升而浮盈，財報後 T+7 轉虧', () => {
+  test('時間軸 P/L：進場點 +0%，財報前因 IV 上升而浮盈，財報一公布（T+0）就轉虧', () => {
     const pls = [...text.matchAll(/([+-]\d+)%/g)].map(m => Number(m[1]));
-    // 依序：T-7 +0、T-3 +15、T-1 +17、T+0 +20、T+7 −19
-    assert.deepEqual(pls.slice(0, 5), [0, 15, 17, 20, -19]);
+    // 依序：T-7 +0、T-3 +15、T-1 +17、T+0 −17、T+7 −19
+    assert.deepEqual(pls.slice(0, 5), [0, 15, 17, -17, -19]);
   });
 });
 
 describe('IVCrushAnimator：手算答案（WIP 驗證值）', () => {
   const cases = [
-    [-7, 12.5, '✅', 45], [-1, 7, '❌', -30], [-14, 7, '🟡', 4], [-3, 7, '❌', -30],
+    [-7, 12.5, '✅', 45], [-1, 7, '❌', -30], [-14, 7, '🟡', 5], [-3, 7, '❌', -29],
   ];
   for (const [day, move, icon, pl] of cases) {
     test(`進場 T${day}、跳幅 ${move}% → ${icon} ${pl}%`, () => {
@@ -57,6 +58,12 @@ describe('IVCrushAnimator：手算答案（WIP 驗證值）', () => {
   test('straddleValue：到期（t=7）只剩內在價值 = |跳幅|', () => {
     assert.equal(IVC.straddleValue(28, 7, 12), 12);
     assert.equal(IVC.straddleValue(28, 7, -12), 12);
+  });
+  test('straddleValue：跳開之後不能把「內在 + 完整時間價值」直接相加（T+0、IV 30%、跳 7% ≈ 7.2，不是 10.3）', () => {
+    const sd = 100 * 0.3 * Math.sqrt(7 / 365), z = 7 / sd;
+    const expected = 7 * (2 * refNormCDF(z) - 1) + 2 * sd * Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
+    assert.ok(Math.abs(IVC.straddleValue(30, 0, 7) - expected) < 1e-3);
+    assert.ok(expected > 7 && expected < 7.3, String(expected));
   });
 });
 
@@ -92,8 +99,8 @@ describe('IVCrushAnimator：性質與邊界', () => {
   });
 });
 
-describe('IVCrushAnimator：已知疑似 bug（todo）', () => {
-  test.todo('hydrate：data-actual-move-pct="0" 應為 0%，目前 `|| 7` 把 0 當缺值改成 7%', () => {
+describe('IVCrushAnimator：hydrate 的 0 值', () => {
+  test('hydrate：data-actual-move-pct="0" 就是 0%，不會被當成缺值換成 7%', () => {
     const w = fakeWidget({ 'data-entry-day': '-7', 'data-actual-move-pct': '0' });
     IVC.hydrate(w);
     assert.ok(/value="0"/.test(w.body.innerHTML));
