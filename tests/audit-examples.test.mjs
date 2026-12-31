@@ -106,11 +106,12 @@ describe('Ch24 / Ch26 / Ch34 文字算式', () => {
   test('Ch24：Top10 − Top5 = 第 6–10 名', () => {
     assert.match(section('ch24'), /即「第 6–10 名」這層的部位/);
   });
-  test('Ch26 Calendar：A = 450 + 500 − 700 = +250；B = −1,050 + 1,100 = +50；C = 450 + 150 − 700 = −100', () => {
+  test('Ch26 Calendar：權利金與所列 IV（28% / 30%）一致；三情境 +380 / −90 / −270', () => {
     const t = section('ch26');
-    assert.equal(450 + 500 - 700, 250); assert.equal(-1050 + 1100, 50); assert.equal(450 + 150 - 700, -100);
-    assert.match(t, /近月收 \$450 \+ 遠月留值 \$500 − 遠月買價 \$700/);
-    assert.match(t, /近月收 \$450 \+ 遠月剩值 \$150 − 遠月買價 \$700 = -\$100/);
+    near(bs(195, 195, 35, 0.28).price, 7.2, 0.1); near(bs(195, 195, 70, 0.3).price, 11, 0.1);
+    near(bs(195, 195, 35, 0.3).price, 7.6, 0.1); near(bs(210, 195, 35, 0.3).price, 17.9, 0.1); near(bs(175, 195, 35, 0.3).price, 1.1, 0.1);
+    assert.equal(720 + 760 - 1100, 380); assert.equal(720 - 1500 + 1790 - 1100, -90); assert.equal(720 + 110 - 1100, -270);
+    assert.match(t, /近月收 \$720 \+ 遠月留值 \$760 − 遠月買價 \$1,100/); assert.match(t, /合計 -\$90/); assert.match(t, /= -\$270/);
   });
   test('Ch34 0-DTE IC：收 $300、最大虧損 (15−3)×100 = $1,200、BE 4987 / 5013、4:1', () => {
     const t = section('ch34');

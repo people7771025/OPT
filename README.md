@@ -22,18 +22,18 @@
 | 路徑 | 適合誰 | 時長 | 內容 |
 |---|---|---|---|
 | **快速通關** | 想理解工具不一定操作 | 6-8h | Ch1-4 + Ch10-13 + Ch20 + Ch23 + Ch27 + 2 案例 |
-| **鎖股實作** | 持有現股想鎖獲利 | ~20h | + Part Ⅱ + Ch10/11/19 + 案例 2/3/4/5 |
+| **鎖股實作** | 持有現股想鎖獲利 | ~20h | 快速通關 + Part 3 + Ch10/11/19 + 案例 2/3/4/5 |
 | **完整路徑** | 系統性學習 | ~60h | 全章 + 全案例 + 進階主題 |
 
 ## 內容範圍
 
-- **Part Ⅰ** 共通基礎：payoff diagram、權利金結構、市場存在的意義
-- **Part Ⅱ** 鎖住現股獲利：Covered Call、Cash-Secured Put、Protective Put、Collar、Wheel
-- **Part Ⅲ** 理解市場語言：Greeks、IV / IV Percentile、P/C、Vol Skew、Max Pain、Expected Move
-- **Part Ⅳ** 多腿與事件：Vertical Spreads、Iron Condor、Straddle、財報 IV Crush
-- **Part Ⅴ** 台股期貨：TX / MTX / 微台、保證金、結算、轉倉、基差、十大交易人、Beta Hedging
-- **Part Ⅵ** 實戰場景案例庫（8+ 個具體案例，含台股美股混合）
-- **Part Ⅶ** 決策框架、交易前 Gate、風險預算與 cheatsheet
+- **Part 1** 期權是什麼：衍生品本質、市場為什麼存在、payoff diagram、權利金與時間價值
+- **Part 2** 市場語言：Greeks、IV / IV Percentile、Expected Move、P/C、Vol Skew、Max Pain
+- **Part 3** 單腿與持股搭配：Long Call/Put、Covered Call、Cash-Secured Put、Protective Put、Collar、Wheel
+- **Part 4** 價差與波動率：Vertical Spreads、合成部位、Iron Condor、Straddle、財報 IV Crush、Risk Reversal、PMCC
+- **Part 5** 風控、成本與實務：稅費、保證金、部位大小、決策樹、交易日誌、實戰場景案例庫（11 個案例）
+- **Part 6** 台股期貨：TX / MTX / 微台、保證金、結算、轉倉、基差、大額交易人、Beta Hedging、套利
+- **Part 7** 高階主題：VIX、0-DTE、Vol Surface、進階索引
 - **Ch36** 實戰日誌：交易紀錄、策略分組、Journal Coach 檢討提示
 
 ## 互動元件
@@ -97,7 +97,7 @@ Node 22 以後 `node --test tests/` 會把資料夾當成模組而失敗，請�
 | `tests/cloudsync-merge.test.mjs` | 雲端同步合併規則（聯集、不覆蓋） |
 
 測試以 `node:vm` 在沙箱載入 `index.html` 的主腳本（假 DOM、記憶體 localStorage、`fetch` 一律丟錯），不改動 `index.html`。
-標成 `todo` 的測試是已知、尚待決定的問題，不會讓整體失敗。全站數字審查結果見 `tests/AUDIT-2026-11.md`。
+目前沒有 `todo` 測試。全站數字審查與後續處理見 `tests/AUDIT-2026-11.md`。
 
 ## License
 

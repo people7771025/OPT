@@ -17,7 +17,7 @@ function parseMargin(text) {
     equity: n((text.match(/帳戶權益\s*NT\$([\d,-]+)/) || [])[1]),
     initial: n((text.match(/原始保證金\s*NT\$([\d,]+)/) || [])[1]),
     status: (text.match(/狀態\s*(✓ 正常|⚠ Margin Call|✗ 強制平倉)/) || [])[1],
-    risk: n((text.match(/風險指標\s*(-?\d+)%/) || [])[1]),
+    risk: n((text.match(/目前風險指標（權益 ÷ 原始保證金）\s*(-?\d+)%/) || [])[1]),
     mcPts: mc && (mc[1] === undefined ? '已觸發' : n(mc[1])), mcDir: mc && mc[2], mcPrice: mc && n(mc[3]),
     lqPts: lq && (lq[1] === undefined ? '已觸發' : n(lq[1])), lqDir: lq && lq[2], lqPrice: lq && n(lq[3]),
   };
