@@ -40,67 +40,67 @@ describe('MarginSimulator：契約規格常數（與 Ch20 保證金表一致）'
   });
 });
 
-describe('MarginSimulator：預設情境快照（Ch21 widget：TX 多 1 口 @20000）', () => {
-  const r = ms({ contract: 'TX', entry: 20000, current: 20000, qty: 1, side: 'long' });
-  test('損益 0、權益 = 原始保證金 184,000、狀態正常', () => {
+describe('MarginSimulator：預設情境快照（Ch21 widget：TX 多 1 口 @40000）', () => {
+  const r = ms({ contract: 'TX', entry: 40000, current: 40000, qty: 1, side: 'long' });
+  test('損益 0、權益 = 原始保證金 701,000、狀態正常', () => {
     assert.equal(r.pl, 0);
-    assert.equal(r.equity, 184000);
-    assert.equal(r.initial, 184000);
+    assert.equal(r.equity, 701000);
+    assert.equal(r.initial, 701000);
     assert.equal(r.status, '✓ 正常');
   });
-  test('距追繳 215 點 → 跌到 19785；距強制平倉 690 點 → 跌到 19310（(184,000 − 46,000) ÷ 200，與 Ch21 內文一致）', () => {
-    assert.deepEqual([r.mcPts, r.mcDir, r.mcPrice], [215, '跌到', 19785]);
-    assert.deepEqual([r.lqPts, r.lqDir, r.lqPrice], [690, '跌到', 19310]);
+  test('距追繳 815 點 → 跌到 39185；距強制平倉 2,629 點 → 跌到 37371（(701,000 − 175,250) ÷ 200 = 2628.75，與 Ch21 內文一致）', () => {
+    assert.deepEqual([r.mcPts, r.mcDir, r.mcPrice], [815, '跌到', 39185]);
+    assert.deepEqual([r.lqPts, r.lqDir, r.lqPrice], [2629, '跌到', 37371]);
   });
 });
 
 describe('MarginSimulator：手算答案', () => {
-  test('空單方向：TX 空 1 口 @20000 → 漲到 20215 追繳、漲到 20690 強制平倉（WIP 修過的方向錯誤）', () => {
-    const r = ms({ contract: 'TX', entry: 20000, current: 20000, qty: 1, side: 'short' });
-    assert.deepEqual([r.mcDir, r.mcPrice, r.lqDir, r.lqPrice], ['漲到', 20215, '漲到', 20690]);
+  test('空單方向：TX 空 1 口 @40000 → 漲到 40815 追繳、漲到 42629 強制平倉（WIP 修過的方向錯誤）', () => {
+    const r = ms({ contract: 'TX', entry: 40000, current: 40000, qty: 1, side: 'short' });
+    assert.deepEqual([r.mcDir, r.mcPrice, r.lqDir, r.lqPrice], ['漲到', 40815, '漲到', 42629]);
   });
-  test('MTX 多 2 口 @20000、現 19900：損益 −10,000、權益 82,000、追繳價仍為 19785', () => {
-    const r = ms({ contract: 'MTX', entry: 20000, current: 19900, qty: 2, side: 'long' });
-    assert.equal(r.pl, -10000);
-    assert.equal(r.equity, 82000);
-    assert.equal(r.mcPts, 115);
-    assert.equal(r.mcPrice, 19785);
+  test('MTX 多 2 口 @40000、現 39700：損益 −30,000、權益 320,500、還差 515 點、追繳價仍為 39185', () => {
+    const r = ms({ contract: 'MTX', entry: 40000, current: 39700, qty: 2, side: 'long' });
+    assert.equal(r.pl, -30000);
+    assert.equal(r.equity, 320500);
+    assert.equal(r.mcPts, 515);
+    assert.equal(r.mcPrice, 39185);
   });
-  test('TMF 空 5 口 @20000、現 20100：損益 −5,000、權益 41,000、正常、追繳價 20215', () => {
-    const r = ms({ contract: 'TMF', entry: 20000, current: 20100, qty: 5, side: 'short' });
-    assert.equal(r.pl, -5000);
-    assert.equal(r.equity, 41000);
+  test('TMF 空 5 口 @40000、現 40400：損益 −20,000、權益 155,250、正常、追繳價 40815', () => {
+    const r = ms({ contract: 'TMF', entry: 40000, current: 40400, qty: 5, side: 'short' });
+    assert.equal(r.pl, -20000);
+    assert.equal(r.equity, 155250);
     assert.equal(r.status, '✓ 正常');
-    assert.equal(r.mcPrice, 20215);
+    assert.equal(r.mcPrice, 40815);
   });
-  test('空單獲利：TX 空 1 口 @20000、現 19500 → +100,000', () => {
-    assert.equal(ms({ contract: 'TX', entry: 20000, current: 19500, qty: 1, side: 'short' }).pl, 100000);
+  test('空單獲利：TX 空 1 口 @40000、現 39500 → +100,000', () => {
+    assert.equal(ms({ contract: 'TX', entry: 40000, current: 39500, qty: 1, side: 'short' }).pl, 100000);
   });
 });
 
 describe('MarginSimulator：狀態門檻與性質', () => {
-  test('TX 多單：19786 正常 → 19780 與 19311 為 Margin Call → 19300 強制平倉', () => {
-    const st = c => ms({ contract: 'TX', entry: 20000, current: c, qty: 1, side: 'long' }).status;
-    assert.equal(st(19786), '✓ 正常');
-    assert.equal(st(19780), '⚠ Margin Call');
-    assert.equal(st(19311), '⚠ Margin Call');
-    assert.equal(st(19300), '✗ 強制平倉');
+  test('TX 多單：39186 正常 → 39180 與 37372 為 Margin Call → 37370 強制平倉', () => {
+    const st = c => ms({ contract: 'TX', entry: 40000, current: c, qty: 1, side: 'long' }).status;
+    assert.equal(st(39186), '✓ 正常');
+    assert.equal(st(39180), '⚠ Margin Call');
+    assert.equal(st(37372), '⚠ Margin Call');
+    assert.equal(st(37370), '✗ 強制平倉');
   });
-  test('TX 空單：20214 正常 → 20220 Margin Call → 20700 強制平倉（方向與多單相反）', () => {
-    const st = c => ms({ contract: 'TX', entry: 20000, current: c, qty: 1, side: 'short' }).status;
-    assert.equal(st(20214), '✓ 正常');
-    assert.equal(st(20220), '⚠ Margin Call');
-    assert.equal(st(20700), '✗ 強制平倉');
+  test('TX 空單：40814 正常 → 40820 Margin Call → 42630 強制平倉（方向與多單相反）', () => {
+    const st = c => ms({ contract: 'TX', entry: 40000, current: c, qty: 1, side: 'short' }).status;
+    assert.equal(st(40814), '✓ 正常');
+    assert.equal(st(40820), '⚠ Margin Call');
+    assert.equal(st(42630), '✗ 強制平倉');
   });
   test('追繳價 = 進場價 ∓ (原始−維持)/每點價值，與口數、目前價無關', () => {
     for (const contract of ['TX', 'MTX', 'TMF'])
       for (const side of ['long', 'short'])
         for (const qty of [1, 3, 20])
-          for (const delta of [0, 50, 150, 300, 900]) {
+          for (const delta of [0, 50, 600, 1200, 3000]) {
             const sgn = side === 'long' ? 1 : -1;
             const spec = MS.CONTRACTS[contract];
-            const r = ms({ contract, entry: 20000, current: 20000 - sgn * delta, qty, side });
-            const expected = 20000 - sgn * (spec.initial - spec.maint) / spec.perPoint;
+            const r = ms({ contract, entry: 40000, current: 40000 - sgn * delta, qty, side });
+            const expected = 40000 - sgn * (spec.initial - spec.maint) / spec.perPoint;
             assert.equal(r.mcPrice, expected, `${contract} ${side} q=${qty} d=${delta}`);
           }
   });
@@ -111,24 +111,24 @@ describe('MarginSimulator：狀態門檻與性質', () => {
       }
   });
   test('損益顯示不出現「NT$-0」（空單在進場價時 (current−entry)×−1 = −0）', () => {
-    const r = ms({ contract: 'TX', entry: 20000, current: 20000, qty: 1, side: 'short' });
+    const r = ms({ contract: 'TX', entry: 40000, current: 40000, qty: 1, side: 'short' });
     assert.ok(!/NT\$-0\b/.test(r.plRaw), r.plRaw);
     assert.equal(r.plRaw, '+NT$0');
   });
 });
 
 describe('MarginSimulator：越過門檻之後', () => {
-  test('已跌破維持保證金：追繳價仍是 19785 並標「已觸發」，不會越跌越低', () => {
-    const r = ms({ contract: 'TX', entry: 20000, current: 19700, qty: 1, side: 'long' });
-    assert.deepEqual([r.mcPts, r.mcPrice], ['已觸發', 19785]);
-    assert.deepEqual([r.lqPts, r.lqPrice], [390, 19310]);
+  test('已跌破維持保證金：追繳價仍是 39185 並標「已觸發」，不會越跌越低', () => {
+    const r = ms({ contract: 'TX', entry: 40000, current: 39000, qty: 1, side: 'long' });
+    assert.deepEqual([r.mcPts, r.mcPrice], ['已觸發', 39185]);
+    assert.deepEqual([r.lqPts, r.lqPrice], [1629, 37371]);
   });
-  test('風險指標 = 權益 ÷ 原始保證金：TX 19700 → 124,000 ÷ 184,000 = 67%', () => {
-    assert.equal(ms({ contract: 'TX', entry: 20000, current: 19700, qty: 1, side: 'long' }).risk, 67);
+  test('風險指標 = 權益 ÷ 原始保證金：TX 39000 → 501,000 ÷ 701,000 = 71%', () => {
+    assert.equal(ms({ contract: 'TX', entry: 40000, current: 39000, qty: 1, side: 'long' }).risk, 71);
   });
   test('兩條線都越過：都標「已觸發」，價位不變', () => {
-    const r = ms({ contract: 'MTX', entry: 20000, current: 21000, qty: 2, side: 'short' });
-    assert.deepEqual([r.mcPts, r.mcPrice, r.lqPts, r.lqPrice, r.status], ['已觸發', 20215, '已觸發', 20690, '✗ 強制平倉']);
+    const r = ms({ contract: 'MTX', entry: 40000, current: 43000, qty: 2, side: 'short' });
+    assert.deepEqual([r.mcPts, r.mcPrice, r.lqPts, r.lqPrice, r.status], ['已觸發', 40815, '已觸發', 42629, '✗ 強制平倉']);
   });
 });
 
@@ -143,33 +143,39 @@ function parseHedge(text) {
 }
 const hc = st => parseHedge(render(HC, st).text);
 
-describe('StockHedgeCalc：預設情境（Ch23 widget：300 萬、β1.1、指數 20000、MTX）', () => {
-  const r = hc({ totalValue: 3000000, beta: 1.1, indexLevel: 20000, contract: 'MTX' });
-  test('理論 3.30 口 → 取 3 口；每口 NT$1,000,000；殘餘多頭 +10.0%', () => {
-    assert.equal(r.exact, 3.3);
-    assert.equal(r.rounded, 3);
-    assert.equal(r.perContract, 1000000);
+describe('StockHedgeCalc：預設情境（Ch23 widget：300 萬、β1.1、指數 40000、TMF）', () => {
+  const r = hc({ totalValue: 3000000, beta: 1.1, indexLevel: 40000, contract: 'TMF' });
+  test('理論 8.25 口 → 取 8 口；每口 NT$400,000；殘餘多頭 +3.3%', () => {
+    assert.equal(r.exact, 8.25);
+    assert.equal(r.rounded, 8);
+    assert.equal(r.perContract, 400000);
     assert.equal(r.residualLabel, '殘餘多頭暴險');
-    assert.equal(r.residualPct, 10);
+    assert.equal(r.residualPct, 3.3);
+  });
+  test('指數滑桿涵蓋現在的指數（與 MarginSimulator 同為 10000–60000）；提示的微台規模跟著指數變', () => {
+    const { html, text } = render(HC, { totalValue: 3000000, beta: 1.1, indexLevel: 40000, contract: 'TMF' });
+    assert.match(html, /min="10000" max="60000"/); assert.doesNotMatch(html, /max="25000"/);
+    assert.match(text, /1 口約 NT\$40 萬/);
   });
 });
 
 describe('StockHedgeCalc：手算答案與邊界', () => {
-  test('同組合改 TX：0.825 口 → 1 口，過度避險 −23.3%', () => {
-    const r = hc({ totalValue: 3000000, beta: 1.1, indexLevel: 20000, contract: 'TX' });
-    assert.equal(r.exact, 0.83); // toFixed(2) of 0.825 (二進位表示略小於 .825)
-    assert.equal(r.rounded, 1);
+  test('同組合改 TX：0.4125 口 → 0 口，暴險全留 +110%', () => {
+    const r = hc({ totalValue: 3000000, beta: 1.1, indexLevel: 40000, contract: 'TX' });
+    assert.equal(r.exact, 0.41);
+    assert.equal(r.rounded, 0);
+    assert.equal(r.residualLabel, '殘餘多頭暴險');
+    assert.equal(r.residualPct, 110);
+  });
+  test('同組合改 MTX：1.65 口 → 2 口，過度避險 −23.3%', () => {
+    const r = hc({ totalValue: 3000000, beta: 1.1, indexLevel: 40000, contract: 'MTX' });
+    assert.equal(r.exact, 1.65);
+    assert.equal(r.rounded, 2);
     assert.equal(r.residualLabel, '過度避險（變空頭）');
     assert.equal(r.residualPct, -23.3);
   });
-  test('同組合改 TMF：16.5 口 → 17 口（Math.round 五入），−3.3%', () => {
-    const r = hc({ totalValue: 3000000, beta: 1.1, indexLevel: 20000, contract: 'TMF' });
-    assert.equal(r.exact, 16.5);
-    assert.equal(r.rounded, 17);
-    assert.equal(r.residualPct, -3.3);
-  });
-  test('Ch25 測驗：200 萬 × β1.1 ÷ (20000×50) = 2.2 口 → 2 口 MTX', () => {
-    const r = hc({ totalValue: 2000000, beta: 1.1, indexLevel: 20000, contract: 'MTX' });
+  test('Ch25 測驗：400 萬 × β1.1 ÷ (40000×50) = 2.2 口 → 2 口 MTX', () => {
+    const r = hc({ totalValue: 4000000, beta: 1.1, indexLevel: 40000, contract: 'MTX' });
     assert.equal(r.exact, 2.2);
     assert.equal(r.rounded, 2);
   });
